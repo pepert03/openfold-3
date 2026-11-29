@@ -2177,6 +2177,13 @@ class TemplatePreprocessor:
                 self.input_set.queries[query_name].chains[
                     idx
                 ].template_alignment_file_path = new_path
+                if new_path is not None and chain.template_cif_paths is not None:
+                    self.input_set.queries[query_name].chains[
+                        idx
+                    ].template_cif_paths = None
+                    self.input_set.queries[query_name].chains[
+                        idx
+                    ].template_cif_chain_ids = None
 
                 # Add the template entry chain IDs to the chain
                 self.input_set.queries[query_name].chains[
@@ -2661,13 +2668,27 @@ class TemplatePreprocessor:
                         " residue pairs."
                     )
                     continue
-                # `cif_path` is only set in CIF-direct mode and is dropped by `to_dict`
-                # when absent
+                # Record the structure path in inference mode so precomputed
+                # template caches (e.g. from align-msa-server) stay self-contained
+                # when reused in a later offline prediction run.
+                cif_path = template.cif_path
+                if (
+                    cif_path is None
+                    and not is_train
+                    and self.structure_directory is not None
+                    and self.structure_file_format in ("cif", "cif.gz")
+                ):
+                    candidate_cif = (
+                        self.structure_directory
+                        / f"{template.entry_id}.{self.structure_file_format}"
+                    ).resolve()
+                    if candidate_cif.exists():
+                        cif_path = candidate_cif
                 cache_entry = TemplateCacheEntry(
                     index=template.index,
                     release_date=release_date,
                     idx_map=idx_map,
-                    cif_path=template.cif_path,
+                    cif_path=cif_path,
                 )
                 template_cache_entry[f"{template.entry_id}_{chain_id_matched}"] = (
                     cache_entry.to_dict()

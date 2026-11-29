@@ -70,7 +70,8 @@ class TemplateCacheEntry:
             Dictionary mapping tokens that fall into the crop to corresponding residue
             indices in the matching alignment.
         cif_path (Path | None):
-            Original CIF file path for CIF-direct mode."""
+            Resolved mmCIF structure path stored for CIF-direct or precomputed
+            inference caches."""
 
     index: int
     release_date: datetime | str
@@ -270,7 +271,12 @@ def sample_templates(
                 index=template_cache_entry[template_id]["index"],
                 release_date=template_cache_entry[template_id]["release_date"],
                 idx_map=template_cache_entry[template_id]["idx_map"],
-                # TODO: this will never read cif_path from the cache
+                cif_path=(
+                    Path(cif_path)
+                    if (cif_path := template_cache_entry[template_id].get("cif_path"))
+                    is not None
+                    else None
+                ),
             )
             for template_id in sampled_template_ids
         }
@@ -383,8 +389,8 @@ def parse_template_structure(
                 "Only pickle or npz formats are supported."
             )
 
-    # CIF-direct mode: use the provided CIF path directly
-    elif cif_path is not None:
+    # CIF-direct or precomputed cache: use the stored CIF path when available
+    elif cif_path is not None and cif_path.exists():
         cache_key = str(cif_path)
         if cache_key in cif_assembly_cache:
             cif_file, atom_array_template_assembly = cif_assembly_cache[cache_key]
