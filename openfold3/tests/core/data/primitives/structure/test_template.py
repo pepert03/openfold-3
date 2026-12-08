@@ -109,3 +109,21 @@ def test_sample_templates_cache_directory_gate(
         {k: dataclasses.asdict(v) for k, v in actual.items()},
         {k: dataclasses.asdict(v) for k, v in expected.items()},
     )
+
+
+def test_sample_templates_reads_cif_path_from_cache(tmp_path):
+    cif_path = tmp_path / "1abc.cif"
+    entry = dataclasses.replace(_cache_entry(), cif_path=cif_path)
+    cache_npz = write_cache_npz(tmp_path / "chainA.npz", {TEMPLATE_ID: entry})
+
+    actual = sample_templates(
+        assembly_data=_assembly_data(cache_npz),
+        template_cache_directory=tmp_path,
+        n_templates=4,
+        take_top_k=True,
+        chain_id="A",
+        template_structure_array_directory=None,
+        template_file_format="cif",
+    )
+
+    assert actual[TEMPLATE_ID].cif_path == cif_path
